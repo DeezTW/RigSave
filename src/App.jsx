@@ -110,7 +110,7 @@ export function TitleBar({ children }) {
     <div className="titlebar">
       <div className="brand">
         <BrandMark />
-        <span>{t('appName')}</span>
+        <span className="wordmark" aria-label={t('appName')}>Rig<span>Save</span></span>
       </div>
       {children}
     </div>

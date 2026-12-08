@@ -6,6 +6,7 @@ import { call, fmtDate, fmtMoney } from '../api.js';
 import { Button, Badge, Callout, Empty, Toggle, Loading } from '../components/ui.jsx';
 import { heroFor } from '../photos.js';
 import ProfileTools from '../components/ProfileTools.jsx';
+import logo from '../assets/logo/logo-app.png';
 
 const saveIcons = { autosave: Clock, quicksave: Zap, autosave_drive: Route, autosave_job: Route, multiplayer: Users, manual: Save, other: Save };
 const GAME_COLOR = { ets2: '#3b78e0', ats: '#1f9d63' };
@@ -87,9 +88,12 @@ export default function Home({ openSettings, openPrivacy }) {
 
       <div className="content">
         <div className="home">
-          <div>
-            <h1>{t('welcome')}</h1>
-            <p className="dim" style={{ marginTop: 4 }}>{t('welcomeSub')}</p>
+          <div className="home-hero">
+            <div className="home-logo"><img src={logo} alt={t('appName')} draggable="false" /></div>
+            <div>
+              <h1>{t('welcome')}</h1>
+              <p className="dim" style={{ marginTop: 4 }}>{t('welcomeSub')}</p>
+            </div>
           </div>
 
           <div className="game-cards">

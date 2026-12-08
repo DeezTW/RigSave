@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Check, X, Bomb, Cylinder, Flame, Skull, FlaskConical, ChevronDown, CheckCircle2, AlertCircle, Info } from 'lucide-react';
 import { useT } from '../i18n.js';
+import brandIcon from '../assets/logo/icon.png';
 
 export function Button({ variant, size, icon: Icon, children, className = '', block, ...props }) {
   const cls = ['btn', variant, size, block ? 'block' : '', !children && Icon ? 'icon' : '', className].filter(Boolean).join(' ');
@@ -250,16 +251,9 @@ export function PageHeader({ title, sub, photo, children }) {
   );
 }
 
+// App icon: the RigSave emblem on its dark tile
 export function BrandMark({ size = 22 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
-      <rect width="28" height="28" rx="6" fill="var(--accent)" />
-      <path d="M8 26 L12.6 5 H15.4 L20 26 Z" fill="rgba(0,0,0,.35)" />
-      <rect x="13.55" y="7.5" width="0.9" height="3" fill="#fff" />
-      <rect x="13.45" y="12.8" width="1.1" height="3.6" fill="#fff" />
-      <rect x="13.3" y="19" width="1.4" height="4.6" fill="#fff" />
-    </svg>
-  );
+  return <img className="brand-mark" src={brandIcon} width={size} height={size} alt="" draggable="false" />;
 }
 
 const EU_CODES = {

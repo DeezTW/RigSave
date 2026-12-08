@@ -428,3 +428,12 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .update-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); flex: none; }
 .update-notes summary { cursor: pointer; color: var(--text-2); }
 .update-notes div { white-space: pre-wrap; max-height: 160px; overflow: auto; margin-top: 6px; }
+
+/* RigSave brand: logo orange is fixed (not the per-game accent) */
+.brand-mark { border-radius: 5px; display: block; flex: none; }
+.wordmark { font-family: var(--f-cond); font-weight: 800; font-style: italic; font-size: 16px; letter-spacing: 0.01em; }
+.wordmark span { color: #fb5600; }
+.home-hero { display: flex; align-items: center; gap: 22px; }
+.home-logo { flex: none; width: 210px; aspect-ratio: 3 / 2; display: grid; place-items: center; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border);
+  background: radial-gradient(ellipse 60% 62% at 50% 42%, rgba(255, 110, 10, 0.55), rgba(255, 90, 0, 0.16) 55%, rgba(255, 90, 0, 0) 80%), #060606; }
+.home-logo img { width: 100%; height: auto; display: block; user-select: none; }
