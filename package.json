@@ -17,8 +17,7 @@
     "build:ui": "vite build",
     "start": "vite build && electron .",
     "test": "node --test \"test/**/*.test.mjs\"",
-    "dist": "vite build && electron-builder --win --x64 --publish never",
-    "release": "vite build && electron-builder --win --x64 --publish always"
+    "dist": "vite build && electron-builder --win --x64 --publish never"
   },
   "build": {
     "appId": "io.github.deeztw.rigsave",

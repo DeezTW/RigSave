@@ -13,9 +13,9 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -30,7 +30,14 @@ jobs:
 
       - run: npm test
 
-      - name: Build and publish
-        run: npm run release
+      - name: Build installer and portable
+        run: npm run dist
+
+      # One release with every file. latest.yml is what installed copies read to find updates.
+      - name: Publish release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "RigSave ${GITHUB_REF_NAME#v}" --generate-notes \
+            release/RigSave-Setup-*.exe release/RigSave-Setup-*.exe.blockmap release/RigSave-*-portable.exe release/latest.yml
