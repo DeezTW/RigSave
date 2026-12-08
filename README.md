@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="RigSave" width="480"></p>
+
 # RigSave
 
 Editor de partidas para **Euro Truck Simulator 2** y **American Truck Simulator**.
