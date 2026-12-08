@@ -1,0 +1,15 @@
+# dependencies and build output
+node_modules/
+dist/
+release/
+
+# local files
+*.log
+*.tss-tmp
+.env
+.env.*
+.vscode/
+.idea/
+.claude/
+Thumbs.db
+desktop.ini
