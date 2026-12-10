@@ -149,41 +149,88 @@ export function listVehicles(session) {
     .sort((a, b) => (b.inUse - a.inUse) || a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
 }
 
-// full: also removes permanent (unfixable) wear, like a brand new vehicle
-export function repairVehicle(session, id, { full = false, refuel = true } = {}) {
+// Tyres are replaced at a service, so a normal repair also clears their permanent wear.
+// full: also removes the rest of the permanent (unfixable) wear, like a brand new vehicle.
+const TYRES = /wheels?_wear_unfixable$/;
+const label = info => `${info.name}${info.plate ? ' (' + info.plate + ')' : ''}`;
+
+// repair: false only refuels (the vehicle is left as it is)
+export function repairVehicle(session, id, { full = false, refuel = true, repair = true } = {}) {
   const b = session.doc.get(id);
   if (!b || !['vehicle', 'trailer'].includes(b.type)) throw new Error('Vehicle not found: ' + id);
 
-  for (const f of wearFields(b)) {
-    if (f.key.endsWith('_unfixable') && !full) continue;
-    if (f.items) b.setArray(f.key, f.items.map(() => '0'));
-    else b.set(f.key, '0');
+  if (repair) {
+    for (const f of wearFields(b)) {
+      if (f.key.endsWith('_unfixable') && !full && !TYRES.test(f.key)) continue;
+      if (f.items) b.setArray(f.key, f.items.map(() => '0'));
+      else b.set(f.key, '0');
+    }
+    if (b.has('cargo_damage')) b.set('cargo_damage', '0');
   }
-  if (b.has('cargo_damage')) b.set('cargo_damage', '0');
-  if (refuel && b.has('fuel_relative')) b.set('fuel_relative', '1');
+  const fuel = refuel && b.has('fuel_relative');
+  if (fuel) b.set('fuel_relative', '1');
+  if (!repair && !fuel) return false;
 
   const info = vehicleInfo(session, b);
-  session.log('vehicles', `${full ? 'Restaurado como nuevo' : 'Reparado'}${refuel && b.has('fuel_relative') ? ' y repostado' : ''}: ${info.name}${info.plate ? ' (' + info.plate + ')' : ''}`);
+  const what = !repair ? 'Repostado' : (full ? 'Restaurado como nuevo' : 'Reparado') + (fuel ? ' y repostado' : '');
+  session.log('vehicles', `${what}: ${label(info)}`);
+  return true;
 }
 
 export function refuelVehicle(session, id) {
   const b = session.doc.get(id);
   if (!b || !b.has('fuel_relative')) throw new Error('This vehicle has no fuel tank');
-  b.set('fuel_relative', '1');
-  const info = vehicleInfo(session, b);
-  session.log('vehicles', `Repostado: ${info.name}${info.plate ? ' (' + info.plate + ')' : ''}`);
+  repairVehicle(session, id, { repair: false, refuel: true });
 }
 
 export function repairInUse(session, options = {}) {
   const ids = inUseIds(session);
   const list = [ids.vehicle, ...ids.trailers].filter(Boolean);
   if (!list.length) throw new Error('NO_VEHICLE_IN_USE');
-  for (const id of list) repairVehicle(session, id, options);
-  return list.length;
+  let n = 0;
+  for (const id of list) if (repairVehicle(session, id, options)) n++;
+  return n;
 }
 
 export function repairAll(session, options = {}) {
-  const list = listVehicles(session);
-  for (const v of list) repairVehicle(session, v.id, options);
-  return list.length;
+  let n = 0;
+  for (const v of listVehicles(session)) if (repairVehicle(session, v.id, options)) n++;
+  return n;
+}
+
+// --- engine and transmission ------------------------------------------------------------------------
+// A truck's engine and transmission are accessories whose data_path points to a definition in
+// /def/vehicle/truck/<model>/engine|transmission/. The game loads any truck's definition from its
+// path (with its own sounds), so a part from another truck can be fitted by changing the path.
+
+const PART_PATH = { engine: /^\/def\/vehicle\/[^/]+\/[^/]+\/engine\/[^/]+\.sii$/, transmission: /^\/def\/vehicle\/[^/]+\/[^/]+\/transmission\/[^/]+\.sii$/ };
+
+function partAccessory(session, block, kind) {
+  for (const a of block.getArray('accessories')) {
+    const acc = session.doc.get(a);
+    const p = acc && unquote(acc.get('data_path') || '');
+    if (p && PART_PATH[kind].test(p)) return { acc, path: p };
+  }
+  return null;
+}
+
+export function vehicleParts(session, id) {
+  const b = session.doc.get(id);
+  if (!b || b.type !== 'vehicle') return { engine: null, transmission: null };
+  return { engine: partAccessory(session, b, 'engine')?.path || null, transmission: partAccessory(session, b, 'transmission')?.path || null };
+}
+
+// part: { path, price, name } from the game data catalog
+export function setVehiclePart(session, id, kind, part) {
+  const b = session.doc.get(id);
+  if (!b || b.type !== 'vehicle') throw new Error('Vehicle not found: ' + id);
+  if (!PART_PATH[kind] || !part?.path || !PART_PATH[kind].test(part.path)) throw Object.assign(new Error('Unknown part'), { code: 'UNKNOWN_PART' });
+  const found = partAccessory(session, b, kind);
+  if (!found) throw Object.assign(new Error('This vehicle has no ' + kind), { code: 'NO_PART' });
+  if (found.path === part.path) return false;
+  found.acc.set('data_path', `"${part.path}"`);
+  if (found.acc.has('refund') && part.price > 0) found.acc.set('refund', String(Math.round(part.price)));
+  const info = vehicleInfo(session, b);
+  session.log('vehicles', `${kind === 'engine' ? 'Motor' : 'Transmisión'} de ${label(info)}: ${part.name || part.path}`);
+  return true;
 }

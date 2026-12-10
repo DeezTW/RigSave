@@ -1,28 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCheck, XCircle, Map as MapIcon } from 'lucide-react';
+import { CheckCheck, XCircle } from 'lucide-react';
 import { useApp } from '../App.jsx';
 import { useT } from '../i18n.js';
 import { call } from '../api.js';
 import { Button, Segmented, SearchInput, CheckBox, Loading, PageHeader, Bar, norm } from '../components/ui.jsx';
 import { photos } from '../photos.js';
+import DiscoverAll from '../components/DiscoverAll.jsx';
 
 export default function Cities() {
-  const { run, version, setBusy } = useApp();
+  const { run, version } = useApp();
   const { t } = useT();
   const [list, setList] = useState(null);
-  const [disc, setDisc] = useState(undefined); // undefined: loading, null: map not available
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('all');
 
   useEffect(() => { call('world:cities').then(setList); }, [version]);
-  useEffect(() => { call('world:mapDiscovery').then(setDisc, () => setDisc(null)); }, [version]);
-
-  const discoverAll = async () => {
-    setBusy({ title: t('discoverMapBusy') });
-    try { await run(() => call('world:discoverMap'), r => t('discoverMapDone', { n: r.added.toLocaleString() })); }
-    catch { /* shown by run */ }
-    finally { setBusy(null); }
-  };
 
   const groups = useMemo(() => {
     const m = new Map();
@@ -48,20 +40,7 @@ export default function Cities() {
         <Button variant="primary" icon={CheckCheck} disabled={visited === list.length} onClick={() => setVisited(list.filter(c => !c.visited).map(c => c.token), true)}>{t('visitAll')}</Button>
       </PageHeader>
 
-      {disc !== null && (
-        <section className="panel">
-          <div className="toolbar">
-            <MapIcon size={16} className="faint" />
-            <div className="col grow" style={{ gap: 2 }}>
-              <b>{t('mapDiscovery')}</b>
-              <span className="small dim">{t('mapDiscoverySub')}</span>
-            </div>
-            {disc && <span className="small dim mono">{Math.floor(disc.discovered / (disc.total || 1) * 100)} %</span>}
-            <div style={{ width: 140 }}><Bar value={disc ? disc.discovered / (disc.total || 1) : 0} /></div>
-            <Button variant="primary" icon={MapIcon} disabled={!disc || disc.discovered >= disc.total} onClick={discoverAll}>{t('discoverMap')}</Button>
-          </div>
-        </section>
-      )}
+      <DiscoverAll />
 
       <section className="panel">
         <div className="toolbar">

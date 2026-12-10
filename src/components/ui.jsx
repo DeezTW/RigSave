@@ -154,6 +154,27 @@ export function Popover({ open, onClose, children, width = 420, align = 'left' }
   return <div ref={ref} className={'popover ' + align} style={{ width }}>{children}</div>;
 }
 
+// Main action plus a chevron that lists related actions ({ icon, label, sub, onClick })
+export function SplitButton({ variant = 'primary', size = 'sm', icon, children, onClick, options, menuLabel, width = 280 }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="split-btn">
+      <Button variant={variant} size={size} icon={icon} onClick={onClick}>{children}</Button>
+      <Button data-popover-anchor variant={variant} size={size} icon={ChevronDown} aria-label={menuLabel} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)} />
+      <Popover open={open} onClose={() => setOpen(false)} align="right" width={width}>
+        <div className="menu" role="menu">
+          {options.map(o => (
+            <button key={o.label} role="menuitem" className="menu-item" onClick={() => { setOpen(false); o.onClick(); }}>
+              {o.icon && <o.icon size={15} />}
+              <span className="col" style={{ gap: 1 }}><span>{o.label}</span>{o.sub && <span className="tiny faint">{o.sub}</span>}</span>
+            </button>
+          ))}
+        </div>
+      </Popover>
+    </div>
+  );
+}
+
 // Select-like field that opens a searchable list
 export function Combo({ label, icon: Icon, value, sub, placeholder, disabled, open, onToggle, onClose, children, align, width }) {
   return (

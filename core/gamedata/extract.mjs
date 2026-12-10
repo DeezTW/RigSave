@@ -63,6 +63,30 @@ function parseUnits(text) {
   return units;
 }
 
+// "770 @@hp@@ (566@@kw@@)" -> 770 ; @@dg@@ is the digit group separator
+const infoNumber = (lines, unit) => {
+  for (const l of [].concat(lines || [])) {
+    const m = /([\d.]+(?:@@dg@@\d+)*)\s*@@(\w+)@@/g;
+    for (const x of l.matchAll(m)) if (x[2] === unit) return Number(x[1].replace(/@@dg@@/g, ''));
+  }
+  return null;
+};
+
+function engineInfo(truck, at) {
+  const kw = infoNumber(at.info, 'kw');
+  const hp = infoNumber(at.info, 'hp') ?? (kw ? Math.round(kw * 1.341) : null);
+  return { truck, nameKey: at.name, price: Number(at.price || 0), hp, kw: kw ?? (hp ? Math.round(hp / 1.341) : null), torque: Number(at.torque || 0) || null, electric: at.type === 'electric' };
+}
+
+function transmissionInfo(truck, at) {
+  const fwd = [].concat(at.ratios_forward || []);
+  return {
+    truck, nameKey: at.name, price: Number(at.price || 0), gears: fwd.length, reverse: [].concat(at.ratios_reverse || []).length,
+    crawls: Number(at.crawls || 0), retarder: Number(at.retarder || 0), ratio: Number(at.differential_ratio || 0) || null,
+    automatic: Number(at.stall_torque_ratio || 0) > 1, electric: /electric/i.test(at.name || ''),
+  };
+}
+
 function parseLocale(text, into) {
   for (const m of text.matchAll(/key\[\]\s*:\s*"([^"]+)"\s*val\[\]\s*:\s*"((?:[^"\\]|\\.)*)"/g)) into[m[1]] = m[2].replace(/\\"/g, '"');
 }
@@ -98,7 +122,7 @@ export function archivesSignature(gameDir) {
 
 // lang: locale folder name, e.g. es_la, es_es, en_gb
 export function extractGameData(gameDir, lang = 'en_gb', onProgress = () => {}) {
-  const data = { gameDir, lang, cities: {}, countries: {}, companies: {}, cargoes: {}, viewpoints: {} };
+  const data = { gameDir, lang, cities: {}, countries: {}, companies: {}, cargoes: {}, viewpoints: {}, engines: {}, transmissions: {} };
   const locale = {}, localeFallback = {};
   const langs = [lang, lang.startsWith('es') ? 'es_es' : null, 'en_gb'].filter(Boolean);
 
@@ -167,11 +191,23 @@ export function extractGameData(gameDir, lang = 'en_gb', onProgress = () => {}) 
             data.countries[token] = { name: u.attrs.name, nameKey: u.attrs.name_localized, code: u.attrs.country_code };
           }
 
-      // Tourist viewpoints (coach tourist jobs)
+      // Tourist viewpoints (coach tourist jobs, map viewpoints). uid: the map's cutscene item
       for (const f of files(a, 'def/photo_album'))
         for (const u of parseUnits(readText(a, f)))
-          if (u.type === 'photo_album_item' && u.name.startsWith('album.viewpoints.'))
-            data.viewpoints[u.name.slice('album.viewpoints.'.length)] = { nameKey: u.attrs.name };
+          if (u.type === 'photo_album_item' && u.name.startsWith('album.viewpoints.')) {
+            const hex = [].concat(u.attrs.objects_uid || [])[0];
+            data.viewpoints[u.name.slice('album.viewpoints.'.length)] = { nameKey: u.attrs.name, uid: /^0x[0-9a-f]+$/i.test(hex || '') ? BigInt(hex).toString() : null };
+          }
+
+      // Truck engines and transmissions (buses and cars are left out)
+      for (const model of a.listDir('def/vehicle/truck')?.dirs || []) {
+        for (const f of files(a, `def/vehicle/truck/${model}/engine`, /\.sii$/))
+          for (const u of parseUnits(readText(a, f)))
+            if (u.type === 'accessory_engine_data') data.engines['/' + f] = engineInfo(model, u.attrs);
+        for (const f of files(a, `def/vehicle/truck/${model}/transmission`, /\.sii$/))
+          for (const u of parseUnits(readText(a, f)))
+            if (u.type === 'accessory_transmission_data') data.transmissions['/' + f] = transmissionInfo(model, u.attrs);
+      }
 
       // Localization
       for (const [i, l] of langs.entries())
@@ -191,6 +227,10 @@ export function extractGameData(gameDir, lang = 'en_gb', onProgress = () => {}) 
   for (const c of Object.values(data.cities)) { c.name = tr(c.nameKey, c.name); delete c.nameKey; }
   for (const c of Object.values(data.countries)) { c.name = tr(c.nameKey, c.name); delete c.nameKey; }
   for (const v of Object.values(data.viewpoints)) { v.name = tr(v.nameKey, null); delete v.nameKey; }
+  for (const part of [...Object.values(data.engines), ...Object.values(data.transmissions)]) {
+    part.name = tr(part.nameKey, null)?.replace(/@@\w+@@/g, '').trim() || null;
+    delete part.nameKey;
+  }
 
   onProgress(1, '');
   return data;
@@ -201,7 +241,7 @@ export function loadGameData(game, { cacheDir, lang, gameDir, onProgress } = {})
   gameDir ||= findGameDir(game);
   if (!gameDir) return null;
 
-  const signature = archivesSignature(gameDir) + '#' + lang + '#v1';
+  const signature = archivesSignature(gameDir) + '#' + lang + '#v2';
   const cacheFile = cacheDir ? path.join(cacheDir, `gamedata-${game}-${lang}.json`) : null;
 
   if (cacheFile && fs.existsSync(cacheFile)) {

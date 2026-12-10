@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, Truck, Bus, Wrench, MapPinned, Warehouse, MapPin, PackagePlus, Route, History, Save, Settings, ArrowLeftRight, X, Undo2, AlertTriangle, RefreshCw, ListChecks, FilePlus2 } from 'lucide-react';
+import { LayoutDashboard, Truck, Bus, Wrench, MapPinned, Warehouse, MapPin, PackagePlus, Route, History, Save, Settings, ArrowLeftRight, X, Undo2, AlertTriangle, RefreshCw, ListChecks, FilePlus2, UserCog, ShieldCheck, Info } from 'lucide-react';
 import { useApp, TitleBar } from '../App.jsx';
 import { useT } from '../i18n.js';
 import { call } from '../api.js';
-import { Button, Modal } from '../components/ui.jsx';
+import { Button, Modal, Panel, PageHeader } from '../components/ui.jsx';
+import { ProfileToolsPage } from '../components/ProfileTools.jsx';
+import { PrivacyText } from '../components/Privacy.jsx';
+import { AboutContent } from '../components/About.jsx';
 import Dashboard from './Dashboard.jsx';
 import ProgressPage from './Progress.jsx';
 import Workshop from './Workshop.jsx';
@@ -53,6 +56,9 @@ export default function Editor({ openSettings }) {
     coaches && { id: 'routes', icon: Route },
     { section: 'other' },
     { id: 'backups', icon: History },
+    { id: 'profileTools', icon: UserCog },
+    { id: 'privacy', icon: ShieldCheck },
+    { id: 'about', icon: Info },
   ].filter(Boolean);
 
   const save = async ({ force = false } = {}) => {
@@ -110,6 +116,9 @@ export default function Editor({ openSettings }) {
     routes: <RouteCreator />,
     terminals: <Terminals />,
     backups: <Backups gameOpen={gameOpen} />,
+    profileTools: <ProfileToolsPage gameOpen={gameOpen} />,
+    privacy: <div className="page"><PageHeader title={t('privacy.title')} /><Panel><PrivacyText /></Panel></div>,
+    about: <div className="page"><AboutContent /></div>,
   };
 
   const saveName = state.info?.name || state.saveDir.split(/[\\/]/).pop();

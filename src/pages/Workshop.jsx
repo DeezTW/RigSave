@@ -6,6 +6,7 @@ import { call, fmtNum } from '../api.js';
 import { Button, Panel, Toggle, Meter, Plate, Badge, Segmented, SearchInput, VehicleSchematic, Loading, PageHeader, Empty, norm, toneFor } from '../components/ui.jsx';
 import { photos } from '../photos.js';
 import { vehicleIcon } from './Dashboard.jsx';
+import TruckParts from '../components/TruckParts.jsx';
 
 const PART_ORDER = ['engine', 'transmission', 'cabin', 'chassis', 'wheels', 'body'];
 
@@ -98,6 +99,7 @@ export default function Workshop() {
                     {v.cargoDamage > 0 && <tr><td>{t('cargoDamage')}</td><td className="danger-text mono">{Math.round(v.cargoDamage * 100)}%</td><td /></tr>}
                   </tbody>
                 </table>
+                {v.type === 'truck' && <TruckParts vehicle={v} />}
               </div>
               <div className="panel-foot">
                 <Button variant="primary" icon={Wrench} onClick={() => repair(v, false)}>{t('repair')}</Button>

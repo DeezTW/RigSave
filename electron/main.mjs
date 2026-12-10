@@ -183,6 +183,39 @@ async function discoverableItems(game) {
   return list;
 }
 
+// Engines and transmissions of every truck in the installed game, for the open save's game
+function partCatalog(s) {
+  if (s.cache.parts) return s.cache.parts;
+  const truck = model => s.names.vehicleFromPath(`/def/vehicle/truck/${model}/data.sii`).name;
+  const list = obj => Object.entries(obj || {}).map(([p, x]) => ({ ...x, path: p, truckName: truck(x.truck) }))
+    .sort((a, b) => a.truckName.localeCompare(b.truckName) || (b.hp || b.gears || 0) - (a.hp || a.gears || 0) || (a.name || '').localeCompare(b.name || ''));
+  return (s.cache.parts = { engines: list(s.gameData?.engines), transmissions: list(s.gameData?.transmissions) });
+}
+
+// Version of the installed game, read from the executable's version resource (ProductVersion)
+const versionCache = {};
+async function installedVersion(game) {
+  if (game in versionCache) return versionCache[game];
+  let v = null;
+  try {
+    const dir = findGameDir(game);
+    const exe = dir && path.join(dir, 'bin', 'win_x64', GAMES[game].exe);
+    if (exe && fs.existsSync(exe)) {
+      const b = await fs.promises.readFile(exe);
+      const at = b.lastIndexOf(Buffer.from('ProductVersion\0', 'utf16le'));
+      if (at >= 0) {
+        let o = at + 30;
+        while (o < b.length && b[o] === 0) o++;
+        if (o % 2) o--;
+        let end = o;
+        while (end + 1 < b.length && (b[end] || b[end + 1])) end += 2;
+        v = b.toString('utf16le', o, end).trim() || null;
+      }
+    }
+  } catch { v = null; }
+  return (versionCache[game] = v);
+}
+
 // Every API call returns { ok, data } or { ok: false, error, code }
 const api = {
   // environment
@@ -195,6 +228,10 @@ const api = {
     settings: publicSettings(),
   }),
   'env:running': () => runningGames(),
+  'env:about': async () => ({
+    version: app.getVersion(),
+    installed: Object.fromEntries(await Promise.all(Object.keys(GAMES).map(async g => [g, await installedVersion(g)]))),
+  }),
 
   // updates (GitHub Releases)
   'update:state': () => updater.state,
@@ -309,6 +346,14 @@ const api = {
   'vehicles:refuel': id => vehicles.refuelVehicle(requireSession(), id),
   'vehicles:repairInUse': opts => vehicles.repairInUse(requireSession(), opts),
   'vehicles:repairAll': opts => vehicles.repairAll(requireSession(), opts),
+  'vehicles:parts': id => vehicles.vehicleParts(requireSession(), id),
+  'vehicles:partCatalog': () => partCatalog(requireSession()),
+  'vehicles:setPart': ({ id, kind, path: p }) => {
+    const s = requireSession();
+    const part = partCatalog(s)[kind === 'engine' ? 'engines' : 'transmissions'].find(x => x.path === p);
+    if (!part) throw Object.assign(new Error('Unknown part'), { code: 'UNKNOWN_PART' });
+    return vehicles.setVehiclePart(s, id, kind, part);
+  },
 
   // world
   'world:cities': () => world.listCities(requireSession()),
@@ -325,6 +370,8 @@ const api = {
   },
   'world:mapDiscovery': async () => { const s = requireSession(); return world.mapDiscovery(s, await discoverableItems(s.game)); },
   'world:discoverMap': async () => { const s = requireSession(); return world.discoverMap(s, await discoverableItems(s.game)); },
+  'world:discoveryStatus': async () => { const s = requireSession(); return world.discoveryStatus(s, (await maybeMap(s.game))?.map, s.gameData); },
+  'world:discoverAll': async ({ parts } = {}) => { const s = requireSession(); return world.discoverEverything(s, (await maybeMap(s.game))?.map, s.gameData, parts); },
   'jobs:refreshCargoMarket': ({ companyIds } = {}) => world.refreshCargoMarket(requireSession(), companyIds),
   'world:busStops': () => world.listBusStops(requireSession()),
   'world:setBusStops': ({ ids, discovered }) => world.setBusStopsDiscovered(requireSession(), ids, discovered),

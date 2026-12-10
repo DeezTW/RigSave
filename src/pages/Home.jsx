@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Settings, FolderOpen, Save, Clock, Zap, Route, Users, AlertTriangle, RefreshCw, FolderInput, CircleAlert, Wrench, ShieldCheck, RotateCcw } from 'lucide-react';
+import { Settings, FolderOpen, Save, Clock, Zap, Route, Users, AlertTriangle, RefreshCw, FolderInput, CircleAlert, Wrench, ShieldCheck, RotateCcw, Info } from 'lucide-react';
 import { useApp, TitleBar } from '../App.jsx';
 import { useT } from '../i18n.js';
 import { call, fmtDate, fmtMoney } from '../api.js';
@@ -11,7 +11,7 @@ import logo from '../assets/logo/logo-app.png';
 const saveIcons = { autosave: Clock, quicksave: Zap, autosave_drive: Route, autosave_job: Route, multiplayer: Users, manual: Save, other: Save };
 const GAME_COLOR = { ets2: '#3b78e0', ats: '#1f9d63' };
 
-export default function Home({ openSettings, openPrivacy }) {
+export default function Home({ openSettings, openPrivacy, openAbout }) {
   const { env, setEnv, settings, updateSettings, setBusy, setState, errorText, toast, lang, setProfile: setDriver } = useApp();
   const { t } = useT();
   const [game, setGame] = useState(settings.lastGame || 'ets2');
@@ -191,6 +191,7 @@ export default function Home({ openSettings, openPrivacy }) {
           </div>
           <div className="home-foot">
             <button className="link-btn small" onClick={openPrivacy}><ShieldCheck size={13} />{t('privacyLink')}</button>
+            <button className="link-btn small" onClick={openAbout}><Info size={13} />{t('nav.about')}</button>
           </div>
         </div>
       </div>

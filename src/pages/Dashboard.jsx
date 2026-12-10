@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Truck, Bus, Car, Container, Wrench, Pencil, Sparkles, Wallet, MapPinned, ChevronsUp, MapPin, Fuel } from 'lucide-react';
+import { Truck, Bus, Car, Container, Wrench, Pencil, Sparkles, Wallet, MapPinned, ChevronsUp, MapPin, Fuel, Map as MapIcon } from 'lucide-react';
 import { useApp } from '../App.jsx';
 import { useT } from '../i18n.js';
 import { call, fmtMoney, fmtNum, fmtGameTime } from '../api.js';
-import { Button, Panel, Kpi, Bar, Meter, Modal, NumberField, Plate, VehicleSchematic, Loading, PageHeader, Empty } from '../components/ui.jsx';
+import { Button, Panel, Kpi, Bar, Meter, Modal, NumberField, Plate, VehicleSchematic, Loading, PageHeader, Empty, SplitButton } from '../components/ui.jsx';
 import { heroFor } from '../photos.js';
 
 export const vehicleIcon = type => ({ truck: Truck, bus: Bus, car: Car, trailer: Container }[type] || Truck);
@@ -37,6 +37,8 @@ export default function Dashboard({ go }) {
   const hiddenStops = (stops || []).filter(s => !s.discovered).map(s => s.id);
   const addMoney = n => run(() => call('progress:setMoney', p.money + n), t('money') + ': ' + fmtMoney(p.money + n, state.game, lang));
   const labels = { ...t('wearParts'), fuel: t('fuel') };
+  // the overview repairs to 100 %: permanent wear included, like "Repair as new" in Vehicles
+  const fix = (opts, done) => run(() => call('vehicles:repairInUse', { full: true, ...opts }), done).catch(() => {});
 
   return (
     <div className="page">
@@ -62,7 +64,11 @@ export default function Dashboard({ go }) {
 
       <div className="split">
         <Panel title={t('vehicleInUse')} actions={inUse.length > 0 && (
-          <Button variant="primary" size="sm" icon={Sparkles} onClick={() => run(() => call('vehicles:repairInUse', { full: false, refuel: true }), t('repairedInUse'))}>{t('repairNow')}</Button>
+          <SplitButton icon={Sparkles} onClick={() => fix({ repair: true, refuel: true }, t('repairedInUse'))} menuLabel={t('repairOptions')} options={[
+            { icon: Sparkles, label: t('repairNow'), sub: t('repairNowSub'), onClick: () => fix({ repair: true, refuel: true }, t('repairedInUse')) },
+            { icon: Wrench, label: t('repairOnly'), sub: t('repairOnlySub'), onClick: () => fix({ repair: true, refuel: false }, t('repairedOnlyInUse')) },
+            { icon: Fuel, label: t('refuelOnly'), sub: t('refuelOnlySub'), onClick: () => fix({ repair: false, refuel: true }, t('refueledInUse')) },
+          ]}>{t('repairNow')}</SplitButton>
         )} flush>
           {!inUse.length ? <Empty icon={Truck}>{t('noVehicleInUse')}</Empty> : inUse.map((v, i) => {
             const I = vehicleIcon(v.type);
@@ -90,9 +96,10 @@ export default function Dashboard({ go }) {
         <Panel title={t('quickActions')} flush>
           <div className="col" style={{ gap: 0 }}>
             <QuickAction icon={Wrench} label={t('repairAll')} sub={t('repairAllSub', { n: vehicles.length })} disabled={!vehicles.length}
-              onClick={() => run(() => call('vehicles:repairAll', { full: false, refuel: true }), n => t('repairedAll', { n }))} />
+              onClick={() => run(() => call('vehicles:repairAll', { full: true, refuel: true }), n => t('repairedAll', { n })).catch(() => {})} />
             <QuickAction icon={MapPinned} label={t('visitAll')} sub={t('pendingCities', { n: unvisited.length })} disabled={!unvisited.length}
               onClick={() => run(() => call('world:setVisited', { tokens: unvisited, visited: true }), t('visitAll'))} />
+            <QuickAction icon={MapIcon} label={t('discover.title')} sub={t('discover.quickSub')} onClick={() => go('cities')} />
             <QuickAction icon={ChevronsUp} label={t('maxTruckSkills')} sub={t('truckTitle')}
               onClick={() => run(() => call('progress:maxSkills', 'truck'), t('maxTruckSkills'))} />
             {p.bus && <QuickAction icon={Bus} label={t('maxCoachSkills')} sub={t('coachTitle')}

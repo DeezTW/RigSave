@@ -1,18 +1,45 @@
-// Profile tools on the home screen: copy controls / settings, developer console and free camera,
-// and new profiles created from an existing one. The game must be closed for all of them.
+// Profile tools (home screen and the editor's sidebar): copy controls / settings, developer console
+// and free camera, and new profiles created from an existing one. The game must be closed for all of them.
 import { useEffect, useState } from 'react';
 import { Wrench, Copy, Terminal, UserPlus, AlertTriangle, Check } from 'lucide-react';
 import { useApp } from '../App.jsx';
 import { useT } from '../i18n.js';
 import { call } from '../api.js';
-import { Modal, Button, Segmented, CheckBox, Callout, Toggle, Badge } from './ui.jsx';
+import { Modal, Button, Segmented, CheckBox, Callout, Toggle, Badge, Panel, PageHeader, Loading } from './ui.jsx';
 
-export default function ProfileTools({ game, profiles, current, gameOpen, onClose, onCreated }) {
+export default function ProfileTools({ onClose, ...props }) {
   const { t } = useT();
-  const [tab, setTab] = useState('copy');
   return (
     <Modal title={t('profileTools')} icon={Wrench} width={640} onClose={onClose}
       footer={<Button onClick={onClose}>{t('close')}</Button>}>
+      <ProfileToolsBody {...props} />
+    </Modal>
+  );
+}
+
+// Editor page: tools for the profile of the open save
+export function ProfileToolsPage({ gameOpen }) {
+  const { state } = useApp();
+  const { t } = useT();
+  const [profiles, setProfiles] = useState(null);
+  const load = () => call('profiles:list', state.game).then(setProfiles, () => setProfiles([]));
+  useEffect(() => { load(); }, [state.game]);
+  const norm = d => (d || '').replace(/[\\/]+$/, '').toLowerCase();
+  const current = profiles?.find(p => norm(p.dir) === norm(state.profileDir)) || null;
+  return (
+    <div className="page">
+      <PageHeader title={t('profileTools')} sub={t('ptPageSub')} />
+      <Panel>
+        {!profiles ? <Loading /> : <ProfileToolsBody game={state.game} profiles={profiles} current={current} gameOpen={gameOpen} onCreated={load} />}
+      </Panel>
+    </div>
+  );
+}
+
+export function ProfileToolsBody({ game, profiles, current, gameOpen, onCreated }) {
+  const { t } = useT();
+  const [tab, setTab] = useState('copy');
+  return (
       <div className="col" style={{ gap: 16 }}>
         <Segmented value={tab} onChange={setTab} options={[
           { value: 'copy', label: t('ptCopy'), icon: Copy },
@@ -24,7 +51,6 @@ export default function ProfileTools({ game, profiles, current, gameOpen, onClos
         {tab === 'dev' && <DevMode game={game} profiles={profiles} current={current} />}
         {tab === 'create' && <CreateProfile game={game} profiles={profiles} current={current} onCreated={onCreated} />}
       </div>
-    </Modal>
   );
 }
 

@@ -1,13 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Settings as SettingsIcon, Moon, Sun, FolderOpen, Image as ImageIcon, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Settings as SettingsIcon, Moon, Sun, FolderOpen, Image as ImageIcon, ExternalLink } from 'lucide-react';
 import { I18nContext, makeT, LANGUAGES } from './i18n.js';
 import { call, onState } from './api.js';
 import { Toasts, Modal, Button, Segmented, BrandMark } from './components/ui.jsx';
 import { photos, credits } from './photos.js';
 import Home from './pages/Home.jsx';
 import Editor from './pages/Editor.jsx';
-import PrivacyModal, { PrivacyText } from './components/Privacy.jsx';
+import PrivacyModal from './components/Privacy.jsx';
 import UpdateNotice, { UpdateSettings } from './components/UpdateNotice.jsx';
+import LanguagePicker from './components/LanguagePicker.jsx';
+import AboutModal from './components/About.jsx';
 
 export const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -21,6 +23,7 @@ export default function App() {
   const [version, setVersion] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [showAbout, setShowAbout] = useState(false);
   const [update, setUpdate] = useState(null);
   const [profile, setProfile] = useState(null);
   const toastId = useRef(0);
@@ -77,15 +80,20 @@ export default function App() {
   const ctx = { env, setEnv, settings, updateSettings, state, setState, toast, run, errorText, version, bump: () => setVersion(v => v + 1), busy, setBusy, lang, profile, setProfile, update };
 
   if (!env) return <div className="loading-screen"><div className="spinner" /></div>;
+  const firstRunLanguage = !settings.languageChosen && !settings.privacySeen;
 
   return (
     <I18nContext.Provider value={{ lang, t }}>
       <AppContext.Provider value={ctx}>
         <div className="app">
-          {state ? <Editor openSettings={() => setShowSettings(true)} /> : <Home openSettings={() => setShowSettings(true)} openPrivacy={() => setShowPrivacy(true)} />}
+          {state ? <Editor openSettings={() => setShowSettings(true)} />
+            : <Home openSettings={() => setShowSettings(true)} openPrivacy={() => setShowPrivacy(true)} openAbout={() => setShowAbout(true)} />}
         </div>
         {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
-        {(showPrivacy || !settings.privacySeen) && (
+        {showAbout && <AboutModal onClose={() => setShowAbout(false)} />}
+        {/* first start: language first, then the privacy policy (earlier versions already showed the policy) */}
+        {firstRunLanguage && <LanguagePicker initial={settings.language} onChoose={l => updateSettings({ language: l, languageChosen: true })} />}
+        {!firstRunLanguage && (showPrivacy || !settings.privacySeen) && (
           <PrivacyModal firstRun={!settings.privacySeen} onClose={() => { setShowPrivacy(false); if (!settings.privacySeen) updateSettings({ privacySeen: true }); }} />
         )}
         {busy && (
@@ -131,8 +139,7 @@ function SettingsModal({ onClose }) {
   return (
     <Modal title={t('settings')} icon={SettingsIcon} onClose={onClose} width={600} footer={<Button variant="primary" onClick={onClose}>{t('close')}</Button>}>
       <div className="col" style={{ gap: 18 }}>
-        <Segmented value={tab} onChange={setTab} options={[{ value: 'general', label: t('general'), icon: SettingsIcon }, { value: 'privacy', label: t('privacy.tab'), icon: ShieldCheck }, { value: 'credits', label: t('photoCredits'), icon: ImageIcon }]} />
-        {tab === 'privacy' && <div className="scroll" style={{ maxHeight: '60vh' }}><PrivacyText /></div>}
+        <Segmented value={tab} onChange={setTab} options={[{ value: 'general', label: t('general'), icon: SettingsIcon }, { value: 'credits', label: t('photoCredits'), icon: ImageIcon }]} />
         {tab === 'general' && (
           <>
             <label className="field"><span className="label">{t('language')}</span>

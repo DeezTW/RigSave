@@ -19,8 +19,9 @@ Windows puede mostrar un aviso de SmartScreen porque el ejecutable no está firm
 ## Qué hace
 
 - Dinero, nivel, experiencia y habilidades (ADR incluido), en el modo camión y en el de autocares.
-- Reparar y repostar el vehículo en uso o toda la flota.
-- Ciudades visitadas, descubrir el mapa al 100 %, garajes, terminales y miradores.
+- Reparar y repostar el vehículo en uso o toda la flota (o solo reparar, o solo repostar).
+- Cambiar el motor y la transmisión de un camión por los de cualquier otro camión del juego, eléctricos incluidos.
+- Descubrir el mapa al 100 %: carreteras (también las secretas), ciudades, empresas, concesionarios, agencias de contratación, terminales de autocar y miradores. Garajes y terminales.
 - Crear cargas y rutas de autocar en el mapa del juego, con el recorrido trazado por carretera como en el GPS.
 - Renovar el mercado de cargas para remolque propio.
 - Copiar controles y configuración entre perfiles, crear perfiles nuevos, activar la consola y la cámara libre.
@@ -64,7 +65,7 @@ Estructura: `core/` (formatos de partida, datos y mapa del juego, modelos), `ele
 
 ## English
 
-RigSave edits your Euro Truck Simulator 2 and American Truck Simulator saves: money, levels and skills, vehicles, cities and map discovery, garages, custom jobs and coach routes drawn on the game map, cargo market refresh, profile tools (copy controls, new profiles, developer console), and automatic backups.
+RigSave edits your Euro Truck Simulator 2 and American Truck Simulator saves: money, levels and skills, vehicles (including engine and transmission swaps from any truck), cities and full map discovery (roads, dealers, recruitment agencies, viewpoints), garages, custom jobs and coach routes drawn on the game map, cargo market refresh, profile tools (copy controls, new profiles, developer console), and automatic backups.
 
 Download it from [Releases](https://github.com/DeezTW/RigSave/releases/latest). The installer version updates itself; the portable version tells you when a new one is out.
 

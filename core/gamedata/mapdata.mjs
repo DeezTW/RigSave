@@ -84,7 +84,7 @@ function listSectorFiles(gameDir, mapName) {
 
 function readDefs(gameDir) {
   // road looks (for road classification) and ferry connections
-  const looks = {}, ferries = [], viewpoints = {};
+  const looks = {}, ferries = [], viewpoints = {}, prefabKinds = {};
   const scs = fs.readdirSync(gameDir).filter(f => f.toLowerCase().endsWith('.scs') && (f === 'def.scs' || f.startsWith('dlc_')));
   for (const f of scs) {
     let a;
@@ -100,6 +100,16 @@ function readDefs(gameDir) {
           const lanesL = (body.match(/lanes_left\[\]/g) || []).length;
           const name = (/name:\s*"([^"]*)"/.exec(body) || [])[1] || '';
           looks[m[1].replace(/^road\./, '')] = { lanes: Math.max(lanesR, lanesL), name };
+        }
+      }
+      // truck dealers and recruitment agencies, by prefab model
+      for (const n of w?.files || []) {
+        if (!/^prefab.*\.sii$/.test(n)) continue;
+        const t = (a.readFile('def/world/' + n) || Buffer.alloc(0)).toString('utf8');
+        for (const m of t.matchAll(/prefab_model\s*:\s*prefab\.(\w+)\s*\{([\s\S]*?)\n\s*\}/g)) {
+          const desc = (/prefab_desc\s*:\s*"([^"]*)"/.exec(m[2]) || [])[1] || '';
+          if (/dealer/i.test(desc)) prefabKinds[m[1]] = 'dealer';
+          else if (/recruitment/i.test(desc)) prefabKinds[m[1]] = 'recruitment';
         }
       }
       const pa = a.listDir('def/photo_album');
@@ -122,12 +132,12 @@ function readDefs(gameDir) {
       }
     } finally { a.close(); }
   }
-  return { looks, ferries, viewpoints };
+  return { looks, ferries, viewpoints, prefabKinds };
 }
 
 export async function extractMap(gameDir, mapName, onProgress = () => {}) {
   const sectorFiles = listSectorFiles(gameDir, mapName);
-  const { looks, ferries, viewpoints } = readDefs(gameDir);
+  const { looks, ferries, viewpoints, prefabKinds } = readDefs(gameDir);
   const vpByKey = new Map(Object.entries(viewpoints).map(([k, v]) => [v, k]));
   const vpPos = {};
 
@@ -249,8 +259,33 @@ export async function extractMap(gameDir, mapName, onProgress = () => {}) {
   net.viewpoints = vpPos;
   // map items the game lists in economy.discovered_items once seen (roads and prefabs shown on the map)
   net.discoverable = [...roads.filter(r => !r.hidden), ...prefabs.filter(p => !p.hidden)].map(x => x.uid);
+  // cities with a truck dealer / recruitment agency (economy.unlocked_dealers / unlocked_recruitments)
+  const services = { dealer: new Set(), recruitment: new Set() };
+  for (const p of prefabs) {
+    const kind = prefabKinds[p.model];
+    if (!kind) continue;
+    const n = p.nodes.map(k => nodes.get(k)).find(Boolean);
+    const city = n && cityAt(cities, nodes, n[0], n[1]);
+    if (city) services[kind].add(city);
+  }
+  net.dealers = [...services.dealer].sort();
+  net.recruitments = [...services.recruitment].sort();
   if (process.env.TSS_MAP_DEBUG) net.debugItems = { roads, prefabs };
   return net;
+}
+
+// City whose area contains the point (the smallest one), else the nearest city within 3 km
+function cityAt(cities, nodes, x, z) {
+  let best = null, bestArea = Infinity, near = null, nearD = 3000 * 3000;
+  for (const c of cities) {
+    const n = nodes.get(c.node);
+    if (!n) continue;
+    const area = c.w * c.h;
+    if (x >= n[0] && x <= n[0] + c.w && z >= n[1] && z <= n[1] + c.h && area < bestArea) { best = c.city; bestArea = area; }
+    const dx = n[0] + c.w / 2 - x, dz = n[1] + c.h / 2 - z, d = dx * dx + dz * dz;
+    if (d < nearD) { near = c.city; nearD = d; }
+  }
+  return best || near;
 }
 
 // --- network --------------------------------------------------------------------------------------
@@ -404,7 +439,7 @@ export function mapSignature(gameDir) {
   return fs.readdirSync(gameDir).filter(f => f.endsWith('.scs')).sort().map(f => {
     const s = fs.statSync(path.join(gameDir, f));
     return `${f}:${s.size}:${Math.floor(s.mtimeMs)}`;
-  }).join('|') + '#map4';
+  }).join('|') + '#map5';
 }
 
 export async function loadMap(game, { gameDir, cacheDir, onProgress } = {}) {
