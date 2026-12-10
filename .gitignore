@@ -10,6 +10,5 @@ release/
 .env.*
 .vscode/
 .idea/
-.claude/
 Thumbs.db
 desktop.ini
